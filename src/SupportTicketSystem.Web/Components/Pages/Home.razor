@@ -1,0 +1,115 @@
+@page "/"
+@rendermode InteractiveServer
+@inject TicketApiClient Api
+
+<PageTitle>Chamados</PageTitle>
+
+<h1>Chamados de suporte</h1>
+
+<p>Lista de chamados cadastrados. Use os filtros para ver só os que interessam.</p>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" @onchange="OnStatusChanged">
+            <option value="">Todos</option>
+            @foreach (var status in Enum.GetValues<TicketStatus>())
+            {
+                <option value="@status">@StatusLabel(status)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Prioridade</label>
+        <select class="form-select" @onchange="OnPriorityChanged">
+            <option value="">Todas</option>
+            @foreach (var priority in Enum.GetValues<TicketPriority>())
+            {
+                <option value="@priority">@priority</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <a class="btn btn-primary" href="/novo">Novo chamado</a>
+    </div>
+</div>
+
+@if (tickets is null)
+{
+    <p>Carregando chamados.</p>
+}
+else if (tickets.Count == 0)
+{
+    <p>Nenhum chamado encontrado com esses filtros.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Título</th>
+                <th>Solicitante</th>
+                <th>Prioridade</th>
+                <th>Status</th>
+                <th>Criado em</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ticket in tickets)
+            {
+                <tr>
+                    <td>@ticket.Id</td>
+                    <td><a href="/chamado/@ticket.Id">@ticket.Title</a></td>
+                    <td>@ticket.RequesterName</td>
+                    <td>@ticket.Priority</td>
+                    <td>@StatusLabel(ticket.Status)</td>
+                    <td>@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Ticket>? tickets;
+    private TicketStatus? selectedStatus;
+    private TicketPriority? selectedPriority;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTicketsAsync();
+    }
+
+    private async Task LoadTicketsAsync()
+    {
+        tickets = await Api.GetTicketsAsync(selectedStatus, selectedPriority);
+    }
+
+    private async Task OnStatusChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        selectedStatus = string.IsNullOrEmpty(value) ? null : Enum.Parse<TicketStatus>(value);
+        await LoadTicketsAsync();
+    }
+
+    private async Task OnPriorityChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        selectedPriority = string.IsNullOrEmpty(value) ? null : Enum.Parse<TicketPriority>(value);
+        await LoadTicketsAsync();
+    }
+
+    private static string StatusLabel(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.Aberto => "Aberto",
+            TicketStatus.EmAtendimento => "Em atendimento",
+            TicketStatus.Aguardando => "Aguardando",
+            TicketStatus.Resolvido => "Resolvido",
+            TicketStatus.Fechado => "Fechado",
+            _ => status.ToString()
+        };
+    }
+}

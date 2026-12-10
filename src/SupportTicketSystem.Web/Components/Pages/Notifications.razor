@@ -1,0 +1,49 @@
+@page "/notificacoes"
+@rendermode InteractiveServer
+@inject TicketApiClient Api
+
+<PageTitle>Notificações</PageTitle>
+
+<h1>Notificações</h1>
+
+<p>Cada linha aqui é um evento que o Worker processou no RabbitMQ.</p>
+
+@if (logs is null)
+{
+    <p>Carregando notificações.</p>
+}
+else if (logs.Count == 0)
+{
+    <p>Nenhuma notificação processada ainda. Crie um chamado ou mude o status de um.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Quando</th>
+                <th>Evento</th>
+                <th>Mensagem</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var log in logs)
+            {
+                <tr>
+                    <td>@log.ProcessedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td>@log.EventType</td>
+                    <td>@log.Message</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<NotificationLog>? logs;
+
+    protected override async Task OnInitializedAsync()
+    {
+        logs = await Api.GetNotificationsAsync();
+    }
+}

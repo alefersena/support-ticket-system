@@ -1,0 +1,71 @@
+@page "/novo"
+@rendermode InteractiveServer
+@inject TicketApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Novo chamado</PageTitle>
+
+<h1>Novo chamado</h1>
+
+<p>Preencha os dados do problema. O chamado nasce com status Aberto.</p>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<div class="mb-3">
+    <label class="form-label">Título</label>
+    <input class="form-control" @bind="title" placeholder="Resumo curto do problema" />
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Descrição</label>
+    <textarea class="form-control" rows="4" @bind="description" placeholder="O que aconteceu, desde quando, o que já foi tentado"></textarea>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Solicitante</label>
+    <input class="form-control" @bind="requesterName" placeholder="Quem está pedindo ajuda" />
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Prioridade</label>
+    <select class="form-select" @bind="priority">
+        <option value="@TicketPriority.Baixa">Baixa</option>
+        <option value="@TicketPriority.Media">Média</option>
+        <option value="@TicketPriority.Alta">Alta</option>
+        <option value="@TicketPriority.Critica">Crítica</option>
+    </select>
+</div>
+
+<button class="btn btn-primary" @onclick="SaveAsync">Abrir chamado</button>
+<a class="btn btn-secondary" href="/">Voltar</a>
+
+@code {
+    private string title = string.Empty;
+    private string description = string.Empty;
+    private string requesterName = string.Empty;
+    private TicketPriority priority = TicketPriority.Media;
+    private string? errorMessage;
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(description) || string.IsNullOrWhiteSpace(requesterName))
+        {
+            errorMessage = "Preencha título, descrição e solicitante antes de abrir o chamado.";
+            return;
+        }
+
+        var created = await Api.CreateTicketAsync(title, description, requesterName, priority);
+
+        if (created)
+        {
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            errorMessage = "Não consegui abrir o chamado. Confira se a API está rodando e tente de novo.";
+        }
+    }
+}

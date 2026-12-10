@@ -1,0 +1,110 @@
+@page "/chamado/{Id:int}"
+@rendermode InteractiveServer
+@inject TicketApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Chamado @Id</PageTitle>
+
+@if (ticket is null)
+{
+    <p>Carregando chamado.</p>
+}
+else
+{
+    <h1>@ticket.Title</h1>
+
+    <dl class="row">
+        <dt class="col-sm-3">Solicitante</dt>
+        <dd class="col-sm-9">@ticket.RequesterName</dd>
+
+        <dt class="col-sm-3">Responsável</dt>
+        <dd class="col-sm-9">@(string.IsNullOrEmpty(ticket.AssignedTo) ? "Ninguém assumiu ainda" : ticket.AssignedTo)</dd>
+
+        <dt class="col-sm-3">Prioridade</dt>
+        <dd class="col-sm-9">@ticket.Priority</dd>
+
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">@ticket.Status</dd>
+
+        <dt class="col-sm-3">Criado em</dt>
+        <dd class="col-sm-9">@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+
+        <dt class="col-sm-3">Atualizado em</dt>
+        <dd class="col-sm-9">@ticket.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+    </dl>
+
+    <p>@ticket.Description</p>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <div class="mb-3">
+        <label class="form-label">Responsável</label>
+        <input class="form-control" @bind="assignedTo" placeholder="Quem vai atender" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Mudar status para</label>
+        <select class="form-select" @bind="newStatus">
+            @foreach (var status in Enum.GetValues<TicketStatus>())
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </div>
+
+    <button class="btn btn-primary" @onclick="ChangeStatusAsync">Salvar status</button>
+    <button class="btn btn-danger" @onclick="DeleteAsync">Excluir chamado</button>
+    <a class="btn btn-secondary" href="/">Voltar</a>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Ticket? ticket;
+    private TicketStatus newStatus;
+    private string assignedTo = string.Empty;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ticket = await Api.GetTicketAsync(Id);
+
+        if (ticket is not null)
+        {
+            newStatus = ticket.Status;
+            assignedTo = ticket.AssignedTo ?? string.Empty;
+        }
+    }
+
+    private async Task ChangeStatusAsync()
+    {
+        var updated = await Api.UpdateStatusAsync(Id, newStatus, assignedTo);
+
+        if (updated)
+        {
+            ticket = await Api.GetTicketAsync(Id);
+        }
+        else
+        {
+            errorMessage = "Não consegui salvar o status. Confira se a API está rodando e tente de novo.";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await Api.DeleteTicketAsync(Id);
+
+        if (deleted)
+        {
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            errorMessage = "Não consegui excluir o chamado. Confira se a API está rodando e tente de novo.";
+        }
+    }
+}
